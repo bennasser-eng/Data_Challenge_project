@@ -46,7 +46,6 @@ def retrain_best_models(X_train, y_train, models_dict, best_configs):
 
 
 
-
 # Evaluate model on test data
 def evaluate_models(fitted_models, X_train, y_train, X_test, y_test, metrics_dict):
     """metrics_dict : Dictionnary with { "Name of metric": callable_metric_function }"""

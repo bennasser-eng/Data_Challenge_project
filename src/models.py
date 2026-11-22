@@ -1,45 +1,190 @@
-"""All models used in our benchmark"""
+"""
+All models used in our benchmark
+* Some of them exist in sklearn, others no
+"""
 
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.svm import SVC
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.svm import SVC, SVR
 from sklearn.linear_model import LogisticRegression
 import lightgbm as lgb
+from sklearn.linear_model import Ridge
+from sklearn.dummy import DummyClassifier, DummyRegressor
+
+from src.transformers import HistoriqueSubID
 
 
-# pipeline for each model
+CLASS_WEIGHT = {0:0.23, 1:0.77}
+
+# pipeline  for classification 
 clf_pipelines = {
+
+    "DummyClassifier": Pipeline([
+        ('model', DummyClassifier(random_state=42))]
+    ),
+
     # Need StandardScaler
-    "Regression_Logistique": Pipeline([
+    "LogisticRegression": Pipeline([
+        ('historic', HistoriqueSubID()),       
         ('scaler', StandardScaler()), 
-        ('model', LogisticRegression(random_state=42, max_iter=1000))
+        ('model', LogisticRegression(random_state=42, class_weight= CLASS_WEIGHT, max_iter=1000))
     ]),
     
     # Need StandardScaler
-    "SVM": Pipeline([
+    "SVC": Pipeline([
+        ('historic', HistoriqueSubID()),       
         ('scaler', StandardScaler()), 
-        ('model', SVC(random_state=42))
+        ('model', SVC(random_state=42, class_weight= CLASS_WEIGHT))
     ]),
     
     # No need for StandardScaler
-    "RandomForest": Pipeline([
-        ('model', RandomForestClassifier(random_state=42, n_jobs=-1))
+    "RandomForestClassifier": Pipeline([
+        ('historic', HistoriqueSubID()),       
+        ('model', RandomForestClassifier(random_state=42, max_features= 'sqrt', criterion= 'gini', class_weight= CLASS_WEIGHT, n_jobs=-1))
     ]),
-    
+
     # No need for StandardScaler
     "LightGBM": Pipeline([
-        ('model', lgb.LGBMClassifier(random_state=42, verbose=-1, n_jobs=-1))
+        ('historic', HistoriqueSubID()),
+        ('model', lgb.LGBMClassifier(random_state=42, class_weight= CLASS_WEIGHT, n_jobs=-1))
     ])
 
     # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...
 }
 
 
+
+reg_pipelines = {
+    "DummyRegressor": Pipeline([
+        ('model', DummyRegressor(constant= 0))
+    ]),
+
+    # Need StandardScaler
+    "Ridge": Pipeline([
+        ('historic', HistoriqueSubID()),
+        ('scaler', StandardScaler()), 
+        ('model', Ridge(random_state=42, max_iter=1000))
+    ]),
+    
+    # Need StandardScaler    
+    "SVR": Pipeline([
+        ('historic', HistoriqueSubID()),
+        ('scaler', StandardScaler()), 
+        ('model', SVR())
+    ]),
+    
+    # No need for StandardScaler
+    "RandomForestRegressor": Pipeline([
+        ('historic', HistoriqueSubID()),
+        ('model', RandomForestRegressor(random_state=42, max_features= 'sqrt', n_jobs=-1))
+    ]),
+    
+    # No need for StandardScaler
+    "LightGBM": Pipeline([
+        ('historic', HistoriqueSubID()),
+        ('model', lgb.LGBMRegressor(random_state=42, verbose=-1, n_jobs=-1))
+    ])
+
+    # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...
+}
+
+
+
 # hyperparamètres
 clf_param_grids = {
-    "Regression_Logistique": {'model__C': [0.01, 0.1, 1.0], 'model__penalty': ['l2']},
-    "SVM": {'model__C': [0.1, 1.0], 'model__kernel': ['rbf']},
-    "RandomForest": {'model__n_estimators': [50, 100], 'model__max_depth': [5, 10]},
-    "LightGBM": {'model__n_estimators': [100, 300], 'model__learning_rate': [0.03, 0.1]}
+    
+    "DummyClassifier": {
+        'model__strategy': ['prior', 'most_frequent', 'stratified', 'uniform', 'constant'],
+        'model__constant': [0, 1],
+    },
+
+    "LogisticRegression": {
+        'model__C': [0.01, 0.1, 1.0, 10.0], 
+        'model__tol': [1e-4, 1e-3]
+    },
+
+
+    "SVC": [
+    {
+        'model__C': [0.01, 0.1, 1.0, 10.0],
+        'model__kernel': ['rbf'], 
+        'model__gamma': ['scale', 'auto']
+    },
+    {
+        'model__C': [0.01, 0.1, 1.0, 10.0], 
+        'model__kernel': ['poly'], 
+        'model__gamma': ['scale', 'auto'], 
+        'model__degree': [2, 3]
+    },
+    {
+        'model__C': [0.01, 0.1, 1.0, 10.0], 
+        'model__kernel': ['linear']
+    },
+],
+    
+    "RandomForestClassifier": {
+        'model__n_estimators': [50, 100], 
+        'model__max_depth': [5, 10, None], 
+        'model__min_samples_split':[2, 5],
+        'model__max_leaf_nodes': [10, None]
+    },
+
+    "LightGBM": {
+        'model__n_estimators': [100, 300], 
+        'model__learning_rate': [0.03, 0.1], 
+        'model__num_leaves':[10, 50, 100] #par defaut 31
+    }
 }
+
+
+
+
+
+reg_param_grids = {
+    
+    "DummyRegressor": {
+        'model__strategy': ['mean', 'median', 'constant'],
+    },
+
+    
+    "SVR": [
+        {
+            'model__C': [0.01, 0.1, 1.0, 10.0],
+            'model__kernel': ['rbf'], 
+            'model__gamma': ['scale', 'auto']
+        },
+        {
+            'model__C': [0.01, 0.1, 1.0, 10.0], 
+            'model__kernel': ['poly'], 
+            'model__gamma': ['scale', 'auto'], 
+            'model__degree': [2, 3]
+        },
+        {
+            'model__C': [0.01, 0.1, 1.0, 10.0], 
+            'model__kernel': ['linear']
+        },
+    ],
+    
+
+    "RandomForestRegressor": {
+        'model__n_estimators': [50, 100], 
+        'model__max_depth': [5, 10, None], 
+        'model__min_samples_split':[2, 5], 
+        'model__max_leaf_nodes': [10, None]
+    },
+
+    "Ridge": {
+        'model__alpha':[0.001, 0.1, 1.0, 10.0], 
+        'model__max_iter':[100, 1000]
+    },
+
+    "LightGBM": {
+        'model__n_estimators': [100, 300], 
+        'model__learning_rate': [0.03, 0.1], 
+        'model__num_leaves':[10, 50, 100]
+    }
+}
+
+
+
