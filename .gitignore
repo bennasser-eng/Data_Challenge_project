@@ -6,3 +6,4 @@ env/
 AutogluonModels/
 __pycache__/
 *.pyc
+.venv/
