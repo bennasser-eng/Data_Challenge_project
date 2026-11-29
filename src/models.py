@@ -7,10 +7,13 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.svm import SVC, SVR
-from sklearn.linear_model import LogisticRegression
-import lightgbm as lgb
-from sklearn.linear_model import Ridge
+from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.dummy import DummyClassifier, DummyRegressor
+
+import lightgbm as lgb
+
+from xgboost import XGBRegressor
+from xgboost.sklearn import XGBClassifier
 
 from src.transformers import HistoriqueSubID
 
@@ -47,9 +50,14 @@ clf_pipelines = {
     # No need for StandardScaler
     "LightGBM": Pipeline([
         ('historic', HistoriqueSubID()),
-        ('model', lgb.LGBMClassifier(random_state=42, class_weight= CLASS_WEIGHT, n_jobs=-1))
-    ])
+        ('model', lgb.LGBMClassifier(random_state=42, class_weight= CLASS_WEIGHT, n_jobs=1))
+    ]),
 
+    "XGBClassifier":Pipeline([
+        ('historic', HistoriqueSubID()),
+        ('model',XGBClassifier(nthread=4,scale_pos_weight=3.35,seed=27))
+])
+ 
     # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...
 }
 
@@ -77,14 +85,20 @@ reg_pipelines = {
     # No need for StandardScaler
     "RandomForestRegressor": Pipeline([
         ('historic', HistoriqueSubID()),
-        ('model', RandomForestRegressor(random_state=42, max_features= 'sqrt', n_jobs=-1))
+        ('model', RandomForestRegressor(random_state=42, max_features= 'sqrt', n_jobs=1))
     ]),
     
     # No need for StandardScaler
     "LightGBM": Pipeline([
         ('historic', HistoriqueSubID()),
-        ('model', lgb.LGBMRegressor(random_state=42, verbose=-1, n_jobs=-1))
+        ('model', lgb.LGBMRegressor(random_state=42, verbose=-1, n_jobs=1))
+    ]),
+
+    "XGBRegressor":Pipeline([
+        ('historic', HistoriqueSubID()),
+        ('model', XGBRegressor(random_state=42))
     ])
+    
 
     # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...
 }
@@ -133,7 +147,18 @@ clf_param_grids = {
     "LightGBM": {
         'model__n_estimators': [100, 300], 
         'model__learning_rate': [0.03, 0.1], 
-        'model__num_leaves':[10, 50, 100] #par defaut 31
+        'model__num_leaves':[10, 50, 100]
+    },
+
+    "XGBClassifier":{
+        'model__learning_rate': [0.1],
+        'model__n_estimators':[1000],
+        'model__max_depth':[5],
+        'model__min_child_weight':[1],
+        'model__gamma':[0],
+        'model__subsample':[0.8],
+        'model__colsample_bytree':[0.8],
+        'model__objective':['binary:logistic']
     }
 }
 
@@ -183,8 +208,12 @@ reg_param_grids = {
         'model__n_estimators': [100, 300], 
         'model__learning_rate': [0.03, 0.1], 
         'model__num_leaves':[10, 50, 100]
+    },
+
+    "XGBRegressor":{
+        'model__n_estimators':[100],
+        'model__learning_rate':[0.1], 
+        'model__max_depth':[6]
     }
+    
 }
-
-
-

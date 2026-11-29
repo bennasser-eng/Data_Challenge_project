@@ -4,6 +4,7 @@ Script of benchmark regression.
 
 import sys
 import os
+import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
 from sklearn.model_selection import TimeSeriesSplit, train_test_split
@@ -18,8 +19,8 @@ from src.models import reg_pipelines, reg_param_grids
 
 # Metrics
 reg_metrics = {
-"MAE": lambda y_true, y_pred: mean_absolute_error(y_true, y_pred,  sample_weight=None, multioutput='uniform_average'),
-"RMSE": lambda y_true, y_pred: root_mean_squared_error(y_true, y_pred, sample_weight=[0.75, 0.25], multioutput='uniform_average')
+"MAE": lambda y_true, y_pred: mean_absolute_error(y_true, y_pred, multioutput='uniform_average'),
+"RMSE": lambda y_true, y_pred: root_mean_squared_error(y_true, y_pred, multioutput='uniform_average')
 }
 
 
@@ -57,15 +58,23 @@ def run_benchmark(X_train, y_train, X_test, y_test):
 
 if __name__ == "__main__":
     # Load data
-    data = pd.read_csv('../data/processed/cleaned_data.csv')
+    data_file = os.path.join(project_root, 'data', 'processed', 'cleaned_data.csv')
+    data = pd.read_csv(data_file)
+
+    X = data.drop(columns=['target_clf', 'target_reg', 'target_reg_log', 'nb_actions', 'LAST_DONE_BY_ID'])
+    y = np.log1p(data['target_reg'])
+    y_raw = data['target_reg']
     
-    # Features separation
-    X = data.drop(columns=['target_reg', 'target_clf']) 
-    y = data['target_reg']
+    X_train, X_test, y_train, y_test, y_raw_train, _ = train_test_split(X, y, y_raw, test_size=0.17, shuffle=False)
     
-    # temporel Split
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.17, shuffle=False)
+    cutoff = pd.to_datetime(X_test["SUBMIT_DATE_UT"]).min()
+    end_train = pd.to_datetime(X_train["SUBMIT_DATE_UT"]) + pd.to_timedelta(y_raw_train, unit="h")
+    mask = end_train <= cutoff
+    X_train, y_train = X_train[mask], y_train[mask]
     
+    X_train = X_train.drop(columns=["SUBMIT_DATE_UT"])
+    X_test = X_test.drop(columns=["SUBMIT_DATE_UT"])
+        
     # Executing the benchmark
     results = run_benchmark(X_train, y_train, X_test, y_test)
     
