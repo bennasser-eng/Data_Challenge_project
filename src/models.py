@@ -17,6 +17,17 @@ from src.transformers import HistoriqueSubID
 
 CLASS_WEIGHT = {0:0.23, 1:0.77}
 
+# Columns known when a ticket is opened. nb_actions and LAST_DONE_BY_ID are only
+# known once it is closed, and target_reg_log is the regression target, so they stay out.
+# SUBMITTED_BY_ID and SUBMIT_DATE_UT are only used by HistoriqueSubID, which drops them.
+FEATURE_COLUMNS = [
+    "URGENCY_VALUE", "IMPACT_VALUE", "SLA_DELAY", "allowed_time", "is_incident",
+    "Email", "Front_Office", "Phone", "Shopping_Cart",
+    "Webservice_CS_Platform", "Webservice_ES_Platform", "Webservice_EvO_Platform",
+    "submit_hour", "submit_dayofweek",
+    "SUBMITTED_BY_ID", "SUBMIT_DATE_UT",
+]
+
 # pipeline  for classification 
 clf_pipelines = {
 
@@ -47,7 +58,7 @@ clf_pipelines = {
     # No need for StandardScaler
     "LightGBM": Pipeline([
         ('historic', HistoriqueSubID()),
-        ('model', lgb.LGBMClassifier(random_state=42, class_weight= CLASS_WEIGHT, n_jobs=-1))
+        ('model', lgb.LGBMClassifier(random_state=42, class_weight= CLASS_WEIGHT, verbose=-1, n_jobs=-1))
     ])
 
     # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...

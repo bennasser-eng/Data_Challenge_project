@@ -1,13 +1,44 @@
 """Script with all utils to train models"""
 
+import numpy as np
 import pandas as pd
-from sklearn.model_selection import GridSearchCV
+from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 from sklearn.base import clone
 
 
+def completion_times(data):
+    """cleaned_data.csv has no END_DATE_UT, but target_reg = END_DATE_UT - SUBMIT_DATE_UT in hours."""
+    submitted = pd.to_datetime(data["SUBMIT_DATE_UT"])
+    return submitted, submitted + pd.to_timedelta(data["target_reg"], unit="h")
+
+
+def temporal_split(submitted, completed, test_size):
+    """Chronological train/test split (data must be sorted by submit date).
+    Training keeps only tickets already closed when the test period starts,
+    since later outcomes would not be known yet."""
+    split = int(len(submitted) * (1 - test_size))
+    rows = np.arange(len(submitted))
+    train = rows[(rows < split) & (completed.to_numpy() < submitted.iloc[split])]
+    return train, rows[split:]
+
+
+def temporal_folds(submitted, completed, n_splits=3):
+    """TimeSeriesSplit folds where each fit set keeps only tickets closed before its validation set starts."""
+    folds = []
+    for fit, valid in TimeSeriesSplit(n_splits=n_splits).split(submitted):
+        fit = fit[completed.to_numpy()[fit] < submitted.iloc[valid[0]]]
+        folds.append((fit, valid))
+    return folds
+
+
+def _fit_params_for(pipeline, fit_params):
+    """Keep the fit parameters of steps this pipeline has (Dummy models have no 'historic' step)."""
+    return {key: value for key, value in fit_params.items() if key.split("__")[0] in pipeline.named_steps}
+
+
 # cross validation to tune parameters 
-def tune_models(X_train, y_train, models_dict, param_grids, cv_strategy, scoring_metric):
+def tune_models(X_train, y_train, models_dict, param_grids, cv_strategy, scoring_metric, **fit_params):
     """ scoring_metric: e.g 'f1_macro' or 'neg_mean_absolute_error'"""
     best_configs = {}
     
@@ -21,7 +52,7 @@ def tune_models(X_train, y_train, models_dict, param_grids, cv_strategy, scoring
             cv=cv_strategy, n_jobs=-1, refit=False, error_score='raise'
         )
         
-        grid_search.fit(X_train, y_train)
+        grid_search.fit(X_train, y_train, **_fit_params_for(pipeline_to_tune, fit_params))
         
         best_configs[name] = {
             "best_params": grid_search.best_params_,
@@ -31,14 +62,14 @@ def tune_models(X_train, y_train, models_dict, param_grids, cv_strategy, scoring
 
 
 # Retrain model with the best configuration pof params on all training data
-def retrain_best_models(X_train, y_train, models_dict, best_configs):
+def retrain_best_models(X_train, y_train, models_dict, best_configs, **fit_params):
     fitted_models = {}
     
     for name, base_pipeline in models_dict.items():
         print(f"[*] Re-traîning : {name}...")
         pipeline_to_retrain = clone(base_pipeline)
         pipeline_to_retrain.set_params(**best_configs[name]["best_params"])
-        pipeline_to_retrain.fit(X_train, y_train)
+        pipeline_to_retrain.fit(X_train, y_train, **_fit_params_for(pipeline_to_retrain, fit_params))
         fitted_models[name] = pipeline_to_retrain
         
     return fitted_models

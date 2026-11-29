@@ -7,54 +7,71 @@ import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 
 
-
-"""
-Historique du demandeur (SUBMITTED_BY_ID) comme transformer sklearn.
-Calcule dans fit(), sur le train uniquement, puis applique en transform().
-Les IDs inconnus ou hors top 1000 prennent -1.
-"""
 class HistoriqueSubID(BaseEstimator, TransformerMixin):
+    """Requester history (SUBMITTED_BY_ID) as a sklearn transformer.
+
+    fit() needs completed_at, the completion time of each training ticket.
+    For each ticket, transform() only uses tickets from the same requester
+    that were closed before it was submitted, so a ticket never sees its own
+    outcome or outcomes from the future.
+    Requesters outside the top_n most frequent, or without past tickets, get -1.
+    """
+
     def __init__(self, top_n=1000):
         self.top_n = top_n
 
-    def fit(self, X, y):
+    def fit(self, X, y, completed_at=None):
+        if completed_at is None:
+            raise ValueError("HistoriqueSubID.fit needs completed_at (completion time of each ticket).")
+
+        y = np.asarray(y, dtype=float)
+        # Binary 0/1 -> classification: violation rate.
+        # Continuous -> regression: mean / std of the duration.
+        self.mode_ = "clf" if set(np.unique(y[~np.isnan(y)])) <= {0, 1} else "reg"
+
         ids = X["SUBMITTED_BY_ID"]
-        counts = ids.value_counts()
-        self.top_ids_ = set(counts.head(self.top_n).index)
-        y = pd.Series(np.asarray(y), index=X.index)
-        
-        # Binaire 0/1 -> classification : taux de violation.
-        # Continu -> regression : moyenne / ecart-type de la duree.
-        is_binary = set(np.unique(y.dropna())) <= {0, 1}
-        mode = "clf" if is_binary else "reg"
-        self.mode_ = mode
-        
-        if mode == "clf":
-            viol = pd.DataFrame({"id": ids, "y": y}).groupby("id")["y"].mean()
-            self.encoding_ = viol[viol.index.isin(self.top_ids_)].to_dict()
-            self.dur_mean_ = {}
-            self.dur_std_ = {}
-        
-        else:  # mode = reg
-            dur = pd.DataFrame({"id": ids, "d": y}).groupby("id")["d"].agg(["mean", "std"])
-            dur = dur[dur.index.isin(self.top_ids_)]
-            self.dur_mean_ = dur["mean"].to_dict()
-            self.dur_std_ = dur["std"].fillna(0).to_dict()
-            self.encoding_ = {}
+        self.top_ids_ = pd.Index(ids.value_counts().head(self.top_n).index)
+
+        history = pd.DataFrame({
+            "id": self.top_ids_.get_indexer(ids),
+            "completed": pd.to_datetime(np.asarray(completed_at)).astype("datetime64[ns]"),
+            "y": y,
+        })
+        history = history[history["id"] >= 0].dropna().sort_values("completed", kind="stable")
+
+        # Running statistics per requester, in completion order.
+        by_id = history.groupby("id")
+        count = by_id.cumcount() + 1
+        total = by_id["y"].cumsum()
+        history["mean"] = total / count
+        if self.mode_ == "reg":
+            squares = (history["y"] ** 2).groupby(history["id"]).cumsum()
+            variance = (squares - total * history["mean"]) / (count - 1).clip(lower=1)
+            history["std"] = np.sqrt(variance.clip(lower=0))
+
+        self.history_ = history.drop(columns="y")
         return self
 
-    
     def transform(self, X):
-        X = X.copy()
-        ids = X["SUBMITTED_BY_ID"]
+        queries = pd.DataFrame({
+            "id": self.top_ids_.get_indexer(X["SUBMITTED_BY_ID"]),
+            "submitted": pd.to_datetime(X["SUBMIT_DATE_UT"]).to_numpy().astype("datetime64[ns]"),
+            "row": np.arange(len(X)),
+        })
+        queries = queries[queries["id"] >= 0].sort_values("submitted", kind="stable")
 
-        if self.mode_ == 'clf':
-            X["submitter_viol_rate"] = ids.map(self.encoding_).fillna(-1.0)
-            X["submitter_known"] = ids.isin(self.top_ids_).astype(int)
-            
-        if self.mode_ == 'reg':
-            X["submitter_mean_dur"] = ids.map(self.dur_mean_).fillna(-1.0)
-            X["submitter_std_dur"] = ids.map(self.dur_std_).fillna(-1.0)
-            X["submitter_known"] = ids.isin(self.top_ids_).astype(int)
-        
-        return X.drop(columns=["SUBMITTED_BY_ID"])
+        # Latest history entry closed strictly before each ticket was submitted.
+        past = pd.merge_asof(
+            queries, self.history_,
+            left_on="submitted", right_on="completed", by="id",
+            allow_exact_matches=False,
+        ).set_index("row").reindex(np.arange(len(X)))
+
+        X = X.drop(columns=["SUBMITTED_BY_ID", "SUBMIT_DATE_UT"])
+        if self.mode_ == "clf":
+            X["submitter_viol_rate"] = past["mean"].fillna(-1.0).to_numpy()
+        else:
+            X["submitter_mean_dur"] = past["mean"].fillna(-1.0).to_numpy()
+            X["submitter_std_dur"] = past["std"].fillna(-1.0).to_numpy()
+        X["submitter_known"] = past["mean"].notna().astype(int).to_numpy()
+        return X
