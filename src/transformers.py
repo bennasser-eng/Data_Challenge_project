@@ -22,7 +22,9 @@ class HistoriqueSubID(BaseEstimator, TransformerMixin):
 
     def fit(self, X, y, completed_at=None):
         if completed_at is None:
-            raise ValueError("HistoriqueSubID.fit needs completed_at (completion time of each ticket).")
+            raise ValueError(
+                "HistoriqueSubID.fit needs completed_at (completion time of each ticket)."
+            )
 
         y = np.asarray(y, dtype=float)
         # Binary 0/1 -> classification: violation rate.
@@ -32,11 +34,13 @@ class HistoriqueSubID(BaseEstimator, TransformerMixin):
         ids = X["SUBMITTED_BY_ID"]
         self.top_ids_ = pd.Index(ids.value_counts().head(self.top_n).index)
 
-        history = pd.DataFrame({
-            "id": self.top_ids_.get_indexer(ids),
-            "completed": pd.to_datetime(np.asarray(completed_at)).astype("datetime64[ns]"),
-            "y": y,
-        })
+        history = pd.DataFrame(
+            {
+                "id": self.top_ids_.get_indexer(ids),
+                "completed": pd.to_datetime(np.asarray(completed_at)).astype("datetime64[ns]"),
+                "y": y,
+            }
+        )
         history = history[history["id"] >= 0].dropna().sort_values("completed", kind="stable")
 
         # Running statistics per requester, in completion order.
@@ -53,19 +57,30 @@ class HistoriqueSubID(BaseEstimator, TransformerMixin):
         return self
 
     def transform(self, X):
-        queries = pd.DataFrame({
-            "id": self.top_ids_.get_indexer(X["SUBMITTED_BY_ID"]),
-            "submitted": pd.to_datetime(X["SUBMIT_DATE_UT"]).to_numpy().astype("datetime64[ns]"),
-            "row": np.arange(len(X)),
-        })
+        queries = pd.DataFrame(
+            {
+                "id": self.top_ids_.get_indexer(X["SUBMITTED_BY_ID"]),
+                "submitted": pd.to_datetime(X["SUBMIT_DATE_UT"])
+                .to_numpy()
+                .astype("datetime64[ns]"),
+                "row": np.arange(len(X)),
+            }
+        )
         queries = queries[queries["id"] >= 0].sort_values("submitted", kind="stable")
 
         # Latest history entry closed strictly before each ticket was submitted.
-        past = pd.merge_asof(
-            queries, self.history_,
-            left_on="submitted", right_on="completed", by="id",
-            allow_exact_matches=False,
-        ).set_index("row").reindex(np.arange(len(X)))
+        past = (
+            pd.merge_asof(
+                queries,
+                self.history_,
+                left_on="submitted",
+                right_on="completed",
+                by="id",
+                allow_exact_matches=False,
+            )
+            .set_index("row")
+            .reindex(np.arange(len(X)))
+        )
 
         X = X.drop(columns=["SUBMITTED_BY_ID", "SUBMIT_DATE_UT"])
         if self.mode_ == "clf":

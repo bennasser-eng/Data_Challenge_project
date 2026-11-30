@@ -1,46 +1,48 @@
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
 from boruta import BorutaPy
+from sklearn.ensemble import RandomForestRegressor
 
 df = pd.read_csv("../data/cleaned_data.csv")
 
 valid_features = [
-    'SLA_DELAY',
-    'submit_hour',
-    'submit_dayofweek',
-    'URGENCY_VALUE',
-    'IMPACT_VALUE',
-    'REQUEST_ORIGIN',
-    'SD_CATALOG_PATH_EN',
-    'SUBMITTED_BY_ID'
+    "SLA_DELAY",
+    "submit_hour",
+    "submit_dayofweek",
+    "URGENCY_VALUE",
+    "IMPACT_VALUE",
+    "REQUEST_ORIGIN",
+    "SD_CATALOG_PATH_EN",
+    "SUBMITTED_BY_ID",
 ]
 
-df_boruta = df[valid_features + ['target_reg']].dropna().copy()
-df_boruta = df_boruta[df_boruta['target_reg'] > 0]
+df_boruta = df[valid_features + ["target_reg"]].dropna().copy()
+df_boruta = df_boruta[df_boruta["target_reg"] > 0]
 
 # Encodage by fréquency on variables of catégories
-for col in ['REQUEST_ORIGIN', 'SD_CATALOG_PATH_EN', 'SUBMITTED_BY_ID']:
+for col in ["REQUEST_ORIGIN", "SD_CATALOG_PATH_EN", "SUBMITTED_BY_ID"]:
     freq = df_boruta[col].value_counts(normalize=True)
     df_boruta[col] = df_boruta[col].map(freq).fillna(0)
 
 X = df_boruta[valid_features].values
 # Transformation on log1p to neutralize outliers
-y = np.log1p(df_boruta['target_reg'].values)
+y = np.log1p(df_boruta["target_reg"].values)
 
-# Exécution of Boruta with a limited max_depth 
+# Exécution of Boruta with a limited max_depth
 rf = RandomForestRegressor(n_jobs=-1, max_depth=7, n_estimators=100, random_state=42)
 
-boruta_selector = BorutaPy(rf, n_estimators='auto', verbose=1, random_state=42, max_iter=50)
+boruta_selector = BorutaPy(rf, n_estimators="auto", verbose=1, random_state=42, max_iter=50)
 
 boruta_selector.fit(X, y)
 
 # Results
-results = pd.DataFrame({
-    'Attribut': valid_features,
-    'Boruta_Rank': boruta_selector.ranking_,
-    'Keep': boruta_selector.support_
-}).sort_values('Boruta_Rank')
+results = pd.DataFrame(
+    {
+        "Attribut": valid_features,
+        "Boruta_Rank": boruta_selector.ranking_,
+        "Keep": boruta_selector.support_,
+    }
+).sort_values("Boruta_Rank")
 
 print(results)
 
