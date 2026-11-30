@@ -1,7 +1,0 @@
-pandas
-matplotlib
-scipy
-boruta
-autogluon.tabular
-lightgbm
-seaborn
