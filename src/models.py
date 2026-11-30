@@ -15,6 +15,10 @@ from src.transformers import HistoriqueSubID
 
 CLASS_WEIGHT = {0: 0.23, 1: 0.77}
 
+# Each model uses one core: GridSearchCV (training_utils.tune_models) already runs
+# the fits in parallel, and nesting both oversubscribes the CPU.
+N_JOBS = 1
+
 # Columns known when a ticket is opened. nb_actions and LAST_DONE_BY_ID are only
 # known once it is closed, and target_reg_log is the regression target, so they stay out.
 # SUBMITTED_BY_ID and SUBMIT_DATE_UT are only used by HistoriqueSubID, which drops them.
@@ -70,7 +74,7 @@ clf_pipelines = {
                     max_features="sqrt",
                     criterion="gini",
                     class_weight=CLASS_WEIGHT,
-                    n_jobs=-1,
+                    n_jobs=N_JOBS,
                 ),
             ),
         ]
@@ -82,7 +86,7 @@ clf_pipelines = {
             (
                 "model",
                 lgb.LGBMClassifier(
-                    random_state=42, class_weight=CLASS_WEIGHT, verbose=-1, n_jobs=-1
+                    random_state=42, class_weight=CLASS_WEIGHT, verbose=-1, n_jobs=N_JOBS
                 ),
             ),
         ]
@@ -109,14 +113,14 @@ reg_pipelines = {
     "RandomForestRegressor": Pipeline(
         [
             ("historic", HistoriqueSubID()),
-            ("model", RandomForestRegressor(random_state=42, max_features="sqrt", n_jobs=-1)),
+            ("model", RandomForestRegressor(random_state=42, max_features="sqrt", n_jobs=N_JOBS)),
         ]
     ),
     # No need for StandardScaler
     "LightGBM": Pipeline(
         [
             ("historic", HistoriqueSubID()),
-            ("model", lgb.LGBMRegressor(random_state=42, verbose=-1, n_jobs=-1)),
+            ("model", lgb.LGBMRegressor(random_state=42, verbose=-1, n_jobs=N_JOBS)),
         ]
     ),
     # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...
