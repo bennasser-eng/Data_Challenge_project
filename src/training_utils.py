@@ -1,19 +1,26 @@
 """Script with all utils to train models"""
 
+from collections.abc import Callable
+from typing import Any
+
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 
+Fold = tuple[np.ndarray, np.ndarray]
 
-def completion_times(data):
+
+def completion_times(data: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     """cleaned_data.csv has no END_DATE_UT, but target_reg = END_DATE_UT - SUBMIT_DATE_UT in hours."""
     submitted = pd.to_datetime(data["SUBMIT_DATE_UT"])
     return submitted, submitted + pd.to_timedelta(data["target_reg"], unit="h")
 
 
-def temporal_split(submitted, completed, test_size):
+def temporal_split(
+    submitted: pd.Series, completed: pd.Series, test_size: float
+) -> tuple[np.ndarray, np.ndarray]:
     """Chronological train/test split (data must be sorted by submit date).
     Training keeps only tickets already closed when the test period starts,
     since later outcomes would not be known yet."""
@@ -23,16 +30,16 @@ def temporal_split(submitted, completed, test_size):
     return train, rows[split:]
 
 
-def temporal_folds(submitted, completed, n_splits=3):
+def temporal_folds(submitted: pd.Series, completed: pd.Series, n_splits: int = 3) -> list[Fold]:
     """TimeSeriesSplit folds where each fit set keeps only tickets closed before its validation set starts."""
-    folds = []
-    for fit, valid in TimeSeriesSplit(n_splits=n_splits).split(submitted):
-        fit = fit[completed.to_numpy()[fit] < submitted.iloc[valid[0]]]
-        folds.append((fit, valid))
-    return folds
+    closed = completed.to_numpy()
+    return [
+        (fit[closed[fit] < submitted.iloc[valid[0]]], valid)
+        for fit, valid in TimeSeriesSplit(n_splits=n_splits).split(submitted)
+    ]
 
 
-def _fit_params_for(pipeline, fit_params):
+def _fit_params_for(pipeline: Pipeline, fit_params: dict[str, Any]) -> dict[str, Any]:
     """Keep the fit parameters of steps this pipeline has (Dummy models have no 'historic' step)."""
     return {
         key: value
@@ -43,8 +50,14 @@ def _fit_params_for(pipeline, fit_params):
 
 # cross validation to tune parameters
 def tune_models(
-    X_train, y_train, models_dict, param_grids, cv_strategy, scoring_metric, **fit_params
-):
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    models_dict: dict[str, Pipeline],
+    param_grids: dict[str, Any],
+    cv_strategy: list[Fold],
+    scoring_metric: str,
+    **fit_params: Any,
+) -> dict[str, dict[str, Any]]:
     """scoring_metric: e.g 'f1_macro' or 'neg_mean_absolute_error'"""
     best_configs = {}
 
@@ -71,12 +84,18 @@ def tune_models(
     return best_configs
 
 
-# Retrain model with the best configuration pof params on all training data
-def retrain_best_models(X_train, y_train, models_dict, best_configs, **fit_params):
+# Retrain model with the best configuration of params on all training data
+def retrain_best_models(
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    models_dict: dict[str, Pipeline],
+    best_configs: dict[str, dict[str, Any]],
+    **fit_params: Any,
+) -> dict[str, Pipeline]:
     fitted_models = {}
 
     for name, base_pipeline in models_dict.items():
-        print(f"[*] Re-traîning : {name}...")
+        print(f"[*] Retraining : {name}...")
         pipeline_to_retrain = clone(base_pipeline)
         pipeline_to_retrain.set_params(**best_configs[name]["best_params"])
         pipeline_to_retrain.fit(
@@ -88,7 +107,14 @@ def retrain_best_models(X_train, y_train, models_dict, best_configs, **fit_param
 
 
 # Evaluate model on test data
-def evaluate_models(fitted_models, X_train, y_train, X_test, y_test, metrics_dict):
+def evaluate_models(
+    fitted_models: dict[str, Pipeline],
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    X_test: pd.DataFrame,
+    y_test: pd.Series,
+    metrics_dict: dict[str, Callable[[Any, Any], float]],
+) -> pd.DataFrame:
     """metrics_dict : Dictionnary with { "Name of metric": callable_metric_function }"""
     results = []
 

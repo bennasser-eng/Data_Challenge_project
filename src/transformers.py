@@ -2,8 +2,11 @@
 Transformers used on sklearn
 """
 
+from typing import Self
+
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike
 from sklearn.base import BaseEstimator, TransformerMixin
 
 
@@ -17,10 +20,10 @@ class HistoriqueSubID(BaseEstimator, TransformerMixin):
     Requesters outside the top_n most frequent, or without past tickets, get -1.
     """
 
-    def __init__(self, top_n=1000):
+    def __init__(self, top_n: int = 1000) -> None:
         self.top_n = top_n
 
-    def fit(self, X, y, completed_at=None):
+    def fit(self, X: pd.DataFrame, y: ArrayLike, completed_at: ArrayLike | None = None) -> Self:
         if completed_at is None:
             raise ValueError(
                 "HistoriqueSubID.fit needs completed_at (completion time of each ticket)."
@@ -56,7 +59,7 @@ class HistoriqueSubID(BaseEstimator, TransformerMixin):
         self.history_ = history.drop(columns="y")
         return self
 
-    def transform(self, X):
+    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         queries = pd.DataFrame(
             {
                 "id": self.top_ids_.get_indexer(X["SUBMITTED_BY_ID"]),
