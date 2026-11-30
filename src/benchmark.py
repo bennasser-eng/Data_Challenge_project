@@ -2,7 +2,7 @@
 
 import argparse
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +13,7 @@ from sklearn.metrics import (
     mean_absolute_error,
     precision_score,
     recall_score,
+    roc_auc_score,
     root_mean_squared_error,
 )
 from sklearn.pipeline import Pipeline
@@ -55,6 +56,8 @@ class Task:
     report_columns: list[str]
     sort_by: str
     ascending: bool
+    # Metrics computed on the score of class 1 rather than the predicted label.
+    score_metrics: dict[str, Metric] = field(default_factory=dict)
 
 
 CLASSIFICATION = Task(
@@ -72,7 +75,15 @@ CLASSIFICATION = Task(
             y_true, y_pred, average="macro", zero_division=0
         ),
     },
-    report_columns=["model_name", "F1_train", "F1_test", "Precision_test", "Recall_test"],
+    score_metrics={"ROC_AUC": roc_auc_score},
+    report_columns=[
+        "model_name",
+        "F1_train",
+        "F1_test",
+        "ROC_AUC_test",
+        "Precision_test",
+        "Recall_test",
+    ],
     sort_by="F1_test",
     ascending=False,
 )
@@ -129,6 +140,7 @@ def run_benchmark(
         X_test=X_test,
         y_test=y_test,
         metrics_dict=task.metrics,
+        score_metrics_dict=task.score_metrics,
     )
 
 

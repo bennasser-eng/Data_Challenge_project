@@ -106,6 +106,14 @@ def retrain_best_models(
     return fitted_models
 
 
+def positive_class_scores(model: Pipeline, X: pd.DataFrame) -> np.ndarray:
+    """Score of class 1 for ranking metrics such as ROC-AUC: the probability when the
+    model has one, otherwise the decision function (SVC without probability=True)."""
+    if hasattr(model, "predict_proba"):
+        return model.predict_proba(X)[:, 1]
+    return model.decision_function(X)
+
+
 # Evaluate model on test data
 def evaluate_models(
     fitted_models: dict[str, Pipeline],
@@ -114,8 +122,11 @@ def evaluate_models(
     X_test: pd.DataFrame,
     y_test: pd.Series,
     metrics_dict: dict[str, Callable[[Any, Any], float]],
+    score_metrics_dict: dict[str, Callable[[Any, Any], float]] | None = None,
 ) -> pd.DataFrame:
-    """metrics_dict : Dictionnary with { "Name of metric": callable_metric_function }"""
+    """metrics_dict : Dictionnary with { "Name of metric": callable_metric_function }
+    computed on the predicted labels or values.
+    score_metrics_dict : same, computed on positive_class_scores (classification only)."""
     results = []
 
     for name, model in fitted_models.items():
@@ -129,6 +140,13 @@ def evaluate_models(
         for metric_name, metric_func in metrics_dict.items():
             model_scores[f"{metric_name}_train"] = metric_func(y_train, pred_train)
             model_scores[f"{metric_name}_test"] = metric_func(y_test, pred_test)
+
+        if score_metrics_dict:
+            score_train = positive_class_scores(model, X_train)
+            score_test = positive_class_scores(model, X_test)
+            for metric_name, metric_func in score_metrics_dict.items():
+                model_scores[f"{metric_name}_train"] = metric_func(y_train, score_train)
+                model_scores[f"{metric_name}_test"] = metric_func(y_test, score_test)
 
         results.append(model_scores)
     return pd.DataFrame(results)

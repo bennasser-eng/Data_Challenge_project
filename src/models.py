@@ -10,6 +10,7 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC, SVR
+from xgboost import XGBClassifier, XGBRegressor
 
 from src.transformers import HistoriqueSubID
 
@@ -91,7 +92,14 @@ clf_pipelines = {
             ),
         ]
     ),
-    # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...
+    # No need for StandardScaler. scale_pos_weight plays the role of CLASS_WEIGHT (0.77 / 0.23).
+    "XGBClassifier": Pipeline(
+        [
+            ("historic", HistoriqueSubID()),
+            ("model", XGBClassifier(scale_pos_weight=3.35, random_state=27, n_jobs=N_JOBS)),
+        ]
+    ),
+    # Naive bayes , KNN, Decision tree , Ensemble...
 }
 
 
@@ -123,7 +131,14 @@ reg_pipelines = {
             ("model", lgb.LGBMRegressor(random_state=42, verbose=-1, n_jobs=N_JOBS)),
         ]
     ),
-    # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...
+    # No need for StandardScaler
+    "XGBRegressor": Pipeline(
+        [
+            ("historic", HistoriqueSubID()),
+            ("model", XGBRegressor(random_state=42, n_jobs=N_JOBS)),
+        ]
+    ),
+    # Naive bayes , KNN, Decision tree , Ensemble...
 }
 
 
@@ -159,6 +174,16 @@ clf_param_grids = {
         "model__learning_rate": [0.03, 0.1],
         "model__num_leaves": [10, 50, 100],  # par defaut 31
     },
+    "XGBClassifier": {
+        "model__learning_rate": [0.1],
+        "model__n_estimators": [1000],
+        "model__max_depth": [5],
+        "model__min_child_weight": [1],
+        "model__gamma": [0],
+        "model__subsample": [0.8],
+        "model__colsample_bytree": [0.8],
+        "model__objective": ["binary:logistic"],
+    },
 }
 
 
@@ -191,5 +216,10 @@ reg_param_grids = {
         "model__n_estimators": [100, 300],
         "model__learning_rate": [0.03, 0.1],
         "model__num_leaves": [10, 50, 100],
+    },
+    "XGBRegressor": {
+        "model__n_estimators": [100],
+        "model__learning_rate": [0.1],
+        "model__max_depth": [6],
     },
 }

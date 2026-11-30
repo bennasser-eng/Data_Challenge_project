@@ -51,6 +51,8 @@ debugpy==1.8.22
     # via ipykernel
 executing==2.3.0
     # via stack-data
+flaml==2.8.0
+    # via data-challenge
 fonttools==4.69.1
     # via matplotlib
 idna==3.20
@@ -113,12 +115,14 @@ numpy==2.4.6 ; python_full_version < '3.12'
     #   boruta
     #   contourpy
     #   data-challenge
+    #   flaml
     #   lightgbm
     #   matplotlib
     #   pandas
     #   scikit-learn
     #   scipy
     #   seaborn
+    #   xgboost
 numpy==2.5.5 ; python_full_version >= '3.12'
     # via
     #   autogluon-common
@@ -128,12 +132,18 @@ numpy==2.5.5 ; python_full_version >= '3.12'
     #   boruta
     #   contourpy
     #   data-challenge
+    #   flaml
     #   lightgbm
     #   matplotlib
     #   pandas
     #   scikit-learn
     #   scipy
     #   seaborn
+    #   xgboost
+nvidia-nccl-cu12==2.32.6 ; python_full_version < '3.12' and sys_platform == 'linux'
+    # via xgboost
+nvidia-nccl-cu13==2.32.6 ; python_full_version >= '3.12' and sys_platform == 'linux'
+    # via xgboost
 packaging==26.4
     # via
     #   autogluon-common
@@ -211,6 +221,7 @@ scipy==1.17.1 ; python_full_version < '3.12'
     #   data-challenge
     #   lightgbm
     #   scikit-learn
+    #   xgboost
 scipy==1.18.1 ; python_full_version >= '3.12'
     # via
     #   autogluon-core
@@ -219,6 +230,7 @@ scipy==1.18.1 ; python_full_version >= '3.12'
     #   data-challenge
     #   lightgbm
     #   scikit-learn
+    #   xgboost
 seaborn==0.13.2
     # via data-challenge
 six==1.17.0
@@ -255,3 +267,7 @@ urllib3==2.8.0
     #   requests
 wcwidth==0.9.5
     # via prompt-toolkit
+xgboost==3.2.0 ; python_full_version < '3.12'
+    # via data-challenge
+xgboost==3.4.1 ; python_full_version >= '3.12'
+    # via data-challenge
