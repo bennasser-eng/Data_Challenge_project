@@ -7,7 +7,10 @@
 FROM python:3.12-slim
 
 WORKDIR /app
+# The benchmark scripts import the src package from the project root.
+ENV PYTHONPATH=/app
 
+# requirements.txt pins only the packages the benchmarks need (no AutoGluon or notebooks).
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

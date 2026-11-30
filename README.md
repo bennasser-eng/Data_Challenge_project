@@ -33,14 +33,27 @@ The installed `clf-benchmark` and `reg-benchmark` commands do the same.
 Other scripts: `python -m src.auto_ml` (AutoGluon) and
 `python -m src.boruta_feature_selection` (Boruta).
 
+## Run the benchmarks with Docker
+
+```
+docker build -t easyvista-benchmark .
+docker run -v ./results:/app/results easyvista-benchmark
+docker run -v ./results:/app/results easyvista-benchmark python benchmark/run_classification_benchmark.py
+```
+
+The image runs the regression benchmark by default and writes its CSV to the mounted
+`results/` folder. It installs `requirements.txt`, which pins only the packages the
+benchmarks need. `requirement.txt` is the full list for working locally.
+
 ## Changing dependencies
 
-Dependencies are listed in `pyproject.toml`. After changing them, update both pinned
-files so pip and uv users stay in sync:
+Dependencies are listed in `pyproject.toml`. After changing them, update the lock file
+and both requirement files so pip, uv and Docker users stay in sync:
 
 ```
 uv lock
 uv export --all-extras --no-dev --no-hashes --format requirements-txt -o requirement.txt
+uv export --no-dev --no-hashes --no-emit-project --format requirements-txt -o requirements.txt
 ```
 
 ## Lint and format
