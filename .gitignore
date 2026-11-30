@@ -7,3 +7,4 @@ AutogluonModels/
 __pycache__/
 *.pyc
 .venv/
+results/

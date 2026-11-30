@@ -16,6 +16,10 @@ automl = ["autogluon.tabular>=1.1"]
 boruta = ["boruta>=0.4"]
 notebooks = ["ipykernel>=6.29", "matplotlib>=3.8", "scipy>=1.12", "seaborn>=0.13"]
 
+[project.scripts]
+clf-benchmark = "src.benchmark:run_classification"
+reg-benchmark = "src.benchmark:run_regression"
+
 [dependency-groups]
 dev = ["ruff>=0.14"]
 
@@ -35,5 +39,6 @@ select = ["E", "W", "F", "I", "UP", "B", "SIM", "PTH", "NPY", "PD", "C4", "PERF"
 ignore = [
     "E501",     # long lines are left to the formatter
     "PLR0913",  # sklearn-style functions take X/y train and test
+    "PLR0917",  # same reason, for positional arguments
     "PLR2004",  # thresholds such as 0.5 read better inline
 ]
