@@ -6,6 +6,7 @@ Run with `python -m src.auto_ml` (needs the `automl` extra).
 import numpy as np
 import pandas as pd
 from autogluon.tabular import TabularPredictor
+from sklearn.metrics import mean_absolute_error
 
 from src.benchmark import DATA_PATH, TEST_SIZE
 from src.models import FEATURE_COLUMNS
@@ -37,10 +38,15 @@ def main() -> dict[str, float]:
         label=LABEL, problem_type="regression", eval_metric="mean_absolute_error"
     ).fit(train_data=train_data, time_limit=TIME_LIMIT)
 
-    # Evaluation of performance on test data
+    # Evaluation of performance on test data. These scores are on the log scale.
     scores = predictor.evaluate(test_data)
-    print("Scores de performance (temporel) :", scores)
+    print("Scores de performance (temporel, log1p) :", scores)
     print(predictor.leaderboard(test_data))
+
+    # Back to hours, to compare with MAE_test in results/regression.csv.
+    hours = np.expm1(predictor.predict(test_data))
+    scores["mae_hours"] = mean_absolute_error(data.iloc[test_rows]["target_reg"], hours)
+    print(f"Test MAE in hours: {scores['mae_hours']:.1f}")
     return scores
 
 
