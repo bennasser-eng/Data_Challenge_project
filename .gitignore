@@ -4,3 +4,5 @@ data/raw_EV_data_challenge.csv
 .ipynb_checkpoints/
 env/
 AutogluonModels/
+__pycache__/
+*.pyc

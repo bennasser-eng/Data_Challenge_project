@@ -44,25 +44,31 @@ def retrain_best_models(X_train, y_train, models_dict, best_configs):
     return fitted_models
     
 
-
-
-
-# Evaluate model on test data
+# evaluating models on train and test data
 def evaluate_models(fitted_models, X_train, y_train, X_test, y_test, metrics_dict):
-    """metrics_dict : Dictionnary with { "Name of metric": callable_metric_function }"""
     results = []
-    
+
     for name, model in fitted_models.items():
         pred_train = model.predict(X_train)
         pred_test = model.predict(X_test)
-        
-        # Initialization of result
+
+        # Scores for ROC_AUC : proba, or decision_function for SVC
+        if hasattr(model, "predict_proba"):
+            score_train = model.predict_proba(X_train)[:, 1]
+            score_test = model.predict_proba(X_test)[:, 1]
+        else: #for SVM
+            score_train = model.decision_function(X_train)
+            score_test = model.decision_function(X_test)
+
         model_scores = {"model_name": name}
-        
-        # Compute of metrics
+
         for metric_name, metric_func in metrics_dict.items():
-            model_scores[f"{metric_name}_train"] = metric_func(y_train, pred_train)
-            model_scores[f"{metric_name}_test"] = metric_func(y_test, pred_test)
-            
+            if metric_name == "ROC_AUC":
+                model_scores[f"{metric_name}_train"] = metric_func(y_train, score_train)
+                model_scores[f"{metric_name}_test"] = metric_func(y_test, score_test)
+            else:
+                model_scores[f"{metric_name}_train"] = metric_func(y_train, pred_train)
+                model_scores[f"{metric_name}_test"] = metric_func(y_test, pred_test)
+
         results.append(model_scores)
     return pd.DataFrame(results)

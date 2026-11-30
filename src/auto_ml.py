@@ -1,22 +1,33 @@
+import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from autogluon.tabular import TabularPredictor
-import numpy as np
 
 # Load data
 df = pd.read_csv("../data/processed/cleaned_data.csv")
 
-df["target_reg"] = df["target_reg"].replace([np.inf, -np.inf], np.nan)
-df = df.dropna(subset=["target_reg"]).reset_index(drop=True)
+DROP = ["target_clf", "target_reg", "nb_actions", "LAST_DONE_BY_ID", "SUBMIT_DATE_UT"]
 
-# The first 80% of data for training, the last 20% for test
-train_data, test_data = train_test_split(df, test_size=0.2, shuffle=False)
+# 83 % train, 17 % test
+train_data, test_data = train_test_split(df, test_size=0.17, shuffle=False)
 
-# train AutoML for MSE
+cutoff = pd.to_datetime(test_data["SUBMIT_DATE_UT"]).min()
+end_train = (
+    pd.to_datetime(train_data["SUBMIT_DATE_UT"])
+    + pd.to_timedelta(train_data["target_reg"], unit="h")
+)
+train_data = train_data[end_train <= cutoff].copy()
+
+train_data = train_data.drop(columns=DROP)
+test_data = test_data.drop(columns=DROP)
+
+# Cible en log, métrique MAE
 predictor = TabularPredictor(
-    label="target_reg", problem_type="regression",
-    eval_metric="mean_squared_error").fit(train_data=train_data, time_limit=120)
+    label="target_reg_log",
+    problem_type="regression",
+    eval_metric="mean_absolute_error",
+).fit(train_data=train_data, time_limit=600)
 
-# Évaluation of performance on test data
 scores = predictor.evaluate(test_data)
 print("Scores de performance (temporel) :", scores)
+print(predictor.leaderboard(test_data, silent=True))
