@@ -1,22 +1,43 @@
+"""AutoGluon baseline for the regression task (resolution time in hours).
+
+Run with `uv run --extra automl python -m src.auto_ml`.
+"""
+
 import numpy as np
 import pandas as pd
 from autogluon.tabular import TabularPredictor
-from sklearn.model_selection import train_test_split
 
-# Load data
-df = pd.read_csv("../data/processed/cleaned_data.csv")
+from src.benchmark import DATA_PATH
+from src.models import FEATURE_COLUMNS
+from src.training_utils import completion_times, temporal_split
 
-df["target_reg"] = df["target_reg"].replace([np.inf, -np.inf], np.nan)
-df = df.dropna(subset=["target_reg"]).reset_index(drop=True)
+TEST_SIZE = 0.2  # the latest 20% of tickets are the test set
+TIME_LIMIT = 120  # seconds of AutoGluon training
 
-# The first 80% of data for training, the last 20% for test
-train_data, test_data = train_test_split(df, test_size=0.2, shuffle=False)
 
-# train AutoML for MSE
-predictor = TabularPredictor(
-    label="target_reg", problem_type="regression", eval_metric="mean_squared_error"
-).fit(train_data=train_data, time_limit=120)
+def main() -> dict[str, float]:
+    data = pd.read_csv(DATA_PATH)
+    data = data[np.isfinite(data["target_reg"])].reset_index(drop=True)
 
-# Évaluation of performance on test data
-scores = predictor.evaluate(test_data)
-print("Scores de performance (temporel) :", scores)
+    # Train only on tickets already closed when the test period starts.
+    submitted, completed = completion_times(data)
+    train_rows, test_rows = temporal_split(submitted, completed, test_size=TEST_SIZE)
+
+    # Only the columns known when a ticket is opened, plus the target.
+    columns = [*FEATURE_COLUMNS, "target_reg"]
+    train_data = data.iloc[train_rows][columns]
+    test_data = data.iloc[test_rows][columns]
+
+    # train AutoML for MSE
+    predictor = TabularPredictor(
+        label="target_reg", problem_type="regression", eval_metric="mean_squared_error"
+    ).fit(train_data=train_data, time_limit=TIME_LIMIT)
+
+    # Evaluation of performance on test data
+    scores = predictor.evaluate(test_data)
+    print("Scores de performance (temporel) :", scores)
+    return scores
+
+
+if __name__ == "__main__":
+    main()
