@@ -35,7 +35,10 @@ class HistoriqueSubID(BaseEstimator, TransformerMixin):
         self.mode_ = "clf" if set(np.unique(y[~np.isnan(y)])) <= {0, 1} else "reg"
 
         ids = X["SUBMITTED_BY_ID"]
-        self.top_ids_ = pd.Index(ids.value_counts().head(self.top_n).index)
+        # Ties in ticket counts are broken by ID, so the top_n cut-off does not
+        # depend on how the pandas version orders equal counts.
+        counts = ids.value_counts().sort_index().sort_values(ascending=False, kind="stable")
+        self.top_ids_ = pd.Index(counts.head(self.top_n).index)
 
         history = pd.DataFrame(
             {
