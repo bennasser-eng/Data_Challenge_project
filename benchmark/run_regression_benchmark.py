@@ -26,18 +26,37 @@ reg_metrics = {
 
 def run_benchmark(X_train, y_train, X_test, y_test):
 
-    # Temporal Separation
+    # --- Temporal Separation ---
     tscv = TimeSeriesSplit(n_splits=3)
-
-    # Executing the pipeline
-    print("\n=== Phase 1 : TUNING (Cross Validation) ===")
+    
+    # --- SVR à part : tuning sur sous-échantillon chronologique ---
+    svr_models = {"SVR": reg_pipelines["SVR"]}
+    svr_grids = {"SVR": reg_param_grids["SVR"]}
+    other_models = {k: v for k, v in reg_pipelines.items() if k != "SVR"}
+    other_grids = {k: v for k, v in reg_param_grids.items() if k != "SVR"}
+    
+    # 12 000 dernières lignes du train (après censure), ordre chrono gardé
+    X_sub = X_train.tail(8000)
+    y_sub = y_train.tail(8000)
+    
+    print("\n=== Phase 1a : TUNING autres modèles (train complet) ===")
     optimal_configs = tune_models(
-        X_train, y_train, 
-        models_dict=reg_pipelines, 
-        param_grids=reg_param_grids, 
-        cv_strategy=tscv, 
+        X_train, y_train,
+        models_dict=other_models,
+        param_grids=other_grids,
+        cv_strategy=tscv,
         scoring_metric='neg_mean_absolute_error'
     )
+    print("\n=== Phase 1b : TUNING SVR (sous-échantillon 8 000 lignes) ===")
+    svr_configs = tune_models(
+        X_sub, y_sub,
+        models_dict=svr_models,
+        param_grids=svr_grids,
+        cv_strategy=tscv,
+        scoring_metric='neg_mean_absolute_error'
+    )
+    optimal_configs.update(svr_configs)
+
 
     print("\n=== Phase 2 : RETRAINING (on training data) ===")
     final_models = retrain_best_models(

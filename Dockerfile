@@ -1,12 +1,16 @@
 # docker build -t easyvista-benchmark .
 
-# docker run -v ./benchmark:/app/benchmark -v ./results_clf:/app/results easyvista-benchmark python benchmark/run_classification_benchmark.py
+# docker run -v ./benchmark:/app/benchmark -v ./results/results_clf:/app/results easyvista-benchmark python benchmark/run_classification_benchmark.py
 
-# docker run -v ./benchmark:/app/benchmark -v ./results_reg:/app/results easyvista-benchmark
+# docker run -v ./benchmark:/app/benchmark -v ./results/results_reg:/app/results easyvista-benchmark
 
 FROM python:3.12-slim
 
 WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

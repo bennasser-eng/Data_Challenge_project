@@ -25,19 +25,38 @@ clf_metrics = {
 
 
 def run_benchmark(X_train, y_train, X_test, y_test):
-    
-    # Temporal Separation
-    tscv = TimeSeriesSplit(n_splits=3)
 
-    # Executing the pipeline
-    print("\n=== Phase 1 : TUNING (Cross Validation) ===")
+    # --- Temporal Separation ---
+    tscv = TimeSeriesSplit(n_splits=3)
+    
+    # --- SVC à part : tuning sur sous-échantillon chronologique (training so slow)
+    svc_models = {"SVC": clf_pipelines["SVC"]}
+    svc_grids = {"SVC": clf_param_grids["SVC"]}
+    other_models = {k: v for k, v in clf_pipelines.items() if k != "SVC"}
+    other_grids = {k: v for k, v in clf_param_grids.items() if k != "SVC"}
+    
+    # 12 000 dernières lignes du train (après censure), ordre chrono gardé
+    X_sub = X_train.tail(12000)
+    y_sub = y_train.tail(12000)
+    
+    print("\n=== Phase 1a : TUNING autres modèles (train complet) ===")
     optimal_configs = tune_models(
-        X_train, y_train, 
-        models_dict=clf_pipelines, 
-        param_grids=clf_param_grids, 
-        cv_strategy=tscv, 
+        X_train, y_train,
+        models_dict=other_models,
+        param_grids=other_grids,
+        cv_strategy=tscv,
+        scoring_metric='f1_macro'
+        )
+    print("\n=== Phase 1b : TUNING SVC (sous-échantillon 12 000 lignes) ===")
+    svc_configs = tune_models(
+        X_sub, y_sub,
+        models_dict=svc_models,
+        param_grids=svc_grids,
+        cv_strategy=tscv,
         scoring_metric='f1_macro'
     )
+    optimal_configs.update(svc_configs)
+
 
     print("\n=== Phase 2 : RETRAINING (on training data) ===")
     final_models = retrain_best_models(
@@ -62,7 +81,7 @@ if __name__ == "__main__":
     data_file = os.path.join(project_root, 'data', 'processed', 'cleaned_data.csv')
     data = pd.read_csv(data_file)
     
-    X = data.drop(columns=['target_clf', 'target_reg', 'target_reg_log', 'nb_actions', 'LAST_DONE_BY_ID'])
+    X = data.drop(columns=['target_clf', 'target_reg', 'target_reg_log', 'nb_actions', 'LAST_DONE_BY_ID', 'SUBMITTED_BY_ID'])
     y = data['target_clf']
     y_reg = data['target_reg']
     
