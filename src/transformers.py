@@ -58,3 +58,21 @@ class HistoriqueSubID(BaseEstimator, TransformerMixin):
             X["submitter_known"] = ids.isin(self.top_ids_).astype(int)
         
         return X.drop(columns=["SUBMITTED_BY_ID"])
+
+
+
+"""
+Identifiant du demandeur comme variable categorielle pour CatBoost.
+CatBoost encode lui-meme SUBMITTED_BY_ID avec des "ordered target statistics"
+(Prokhorenkova et al., 2018) : chaque ticket d'entrainement n'utilise que la cible
+des tickets places avant lui, ce qui evite la fuite de sa propre cible.
+Ce transformer convertit seulement l'ID en texte (ID manquant -> "-1").
+"""
+class SubmitterIDAsCategory(BaseEstimator, TransformerMixin):
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        X = X.copy()
+        X["SUBMITTED_BY_ID"] = X["SUBMITTED_BY_ID"].fillna(-1).astype(int).astype(str)
+        return X
