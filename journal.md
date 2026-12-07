@@ -18,3 +18,9 @@
     then test on the 10% data (test data)
 # computing the boruta  score for features:
 (see boruta.py)
+
+# using uv 
+* curl -LsSf https://astral.sh/uv/install.sh | sh
+* create pyproject.toml
+* uv sync (ca cree uv.lock et .env)
+* uv run python benchmark/run_classification_benchmrak.py

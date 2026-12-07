@@ -18,7 +18,7 @@ def tune_models(X_train, y_train, models_dict, param_grids, cv_strategy, scoring
         grid_search = GridSearchCV(
             estimator=pipeline_to_tune,
             param_grid=param_grids.get(name, {}), scoring=scoring_metric,
-            cv=cv_strategy, n_jobs=-1, refit=False, error_score='raise'
+            cv=cv_strategy, n_jobs=2, refit=False, error_score='raise'
         )
         
         grid_search.fit(X_train, y_train)
@@ -42,8 +42,10 @@ def retrain_best_models(X_train, y_train, models_dict, best_configs):
         fitted_models[name] = pipeline_to_retrain
         
     return fitted_models
-    
 
+
+
+    
 # evaluating models on train and test data
 def evaluate_models(fitted_models, X_train, y_train, X_test, y_test, metrics_dict):
     results = []
@@ -52,13 +54,16 @@ def evaluate_models(fitted_models, X_train, y_train, X_test, y_test, metrics_dic
         pred_train = model.predict(X_train)
         pred_test = model.predict(X_test)
 
-        # Scores for ROC_AUC : proba, or decision_function for SVC
-        if hasattr(model, "predict_proba"):
-            score_train = model.predict_proba(X_train)[:, 1]
-            score_test = model.predict_proba(X_test)[:, 1]
-        else: #for SVM
-            score_train = model.decision_function(X_train)
-            score_test = model.decision_function(X_test)
+        # Scores for ROC_AUC : proba, or decision_function for SVC.
+        # Computed only when ROC_AUC is requested (classification task):
+        score_train = score_test = None
+        if "ROC_AUC" in metrics_dict:
+            if hasattr(model, "predict_proba"):
+                score_train = model.predict_proba(X_train)[:, 1]
+                score_test = model.predict_proba(X_test)[:, 1]
+            elif hasattr(model, "decision_function"):
+                score_train = model.decision_function(X_train)
+                score_test = model.decision_function(X_test)
 
         model_scores = {"model_name": name}
 
@@ -72,3 +77,5 @@ def evaluate_models(fitted_models, X_train, y_train, X_test, y_test, metrics_dic
 
         results.append(model_scores)
     return pd.DataFrame(results)
+
+    

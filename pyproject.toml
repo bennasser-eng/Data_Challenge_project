@@ -1,0 +1,27 @@
+[project]
+name = "easyvista-sla-prediction"
+version = "0.1.0"
+description = "challenge EasyVista, M2 Data Science"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas",
+    "numpy",
+    "scipy",
+    "scikit-learn==1.9.1",
+    "lightgbm==4.7.0",
+    "xgboost==3.4.1",
+    "catboost",
+    "flaml==2.8.0",
+    "matplotlib",
+    "seaborn",
+    "requests",
+    "Boruta==0.4.3",
+    "tqdm==4.70.1",
+    "autogluon",
+]
+
+
+[dependency-groups]
+dev = [
+    "jupyter",
+]

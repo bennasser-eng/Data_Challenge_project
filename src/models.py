@@ -10,6 +10,11 @@ from sklearn.svm import SVC, SVR
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.dummy import DummyClassifier, DummyRegressor
 
+from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
+from sklearn.naive_bayes import GaussianNB
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from sklearn.preprocessing import FunctionTransformer
+
 import lightgbm as lgb
 
 from xgboost import XGBRegressor
@@ -17,6 +22,12 @@ from xgboost.sklearn import XGBClassifier
 
 from src.transformers import HistoriqueSubID
 
+
+def _submitter_to_str(X):
+    X = X.copy()
+    X["SUBMITTED_BY_ID"] = X["SUBMITTED_BY_ID"].fillna("__MISSING__").astype(str)
+    return X
+    
 
 CLASS_WEIGHT = {0:0.23, 1:0.77}
 
@@ -29,37 +40,51 @@ clf_pipelines = {
 
     # Need StandardScaler
     "LogisticRegression": Pipeline([
-        ('historic', HistoriqueSubID()),       
+       # ('historic', HistoriqueSubID()),       
         ('scaler', StandardScaler()), 
         ('model', LogisticRegression(random_state=42, class_weight= CLASS_WEIGHT, max_iter=1000))
     ]),
     
     # Need StandardScaler
     "SVC": Pipeline([
-        ('historic', HistoriqueSubID()),       
+       # ('historic', HistoriqueSubID()),       
         ('scaler', StandardScaler()), 
         ('model', SVC(random_state=42, class_weight= CLASS_WEIGHT))
     ]),
     
     # No need for StandardScaler
     "RandomForestClassifier": Pipeline([
-        ('historic', HistoriqueSubID()),       
-        ('model', RandomForestClassifier(random_state=42, max_features= 'sqrt', criterion= 'gini', class_weight= CLASS_WEIGHT, n_jobs=-1))
+       # ('historic', HistoriqueSubID()),       
+        ('model', RandomForestClassifier(random_state=42, max_features= 'sqrt', criterion= 'gini', class_weight= CLASS_WEIGHT, n_jobs=1))
     ]),
 
     # No need for StandardScaler
     "LightGBM": Pipeline([
-        ('historic', HistoriqueSubID()),
+        #('historic', HistoriqueSubID()),
         ('model', lgb.LGBMClassifier(random_state=42, class_weight= CLASS_WEIGHT, n_jobs=1))
     ]),
 
     "XGBClassifier":Pipeline([
-        ('historic', HistoriqueSubID()),
+        #('historic', HistoriqueSubID()),
         ('model',XGBClassifier(nthread=4,scale_pos_weight=3.35,seed=27))
-])
- 
-    # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...
-}
+    ]),
+    
+    "KNeighborsClassifier": Pipeline([
+       # ('historic', HistoriqueSubID()),
+        ('scaler', StandardScaler()),
+        ('model', KNeighborsClassifier(n_jobs=2))
+    ]),
+    
+    "GaussianNB": Pipeline([
+       # ('historic', HistoriqueSubID()),
+        ('model', GaussianNB())
+    ]),
+    
+    "DecisionTreeClassifier": Pipeline([
+        #('historic', HistoriqueSubID()),
+        ('model', DecisionTreeClassifier(random_state=42, class_weight=CLASS_WEIGHT))
+    ])
+ }
 
 
 
@@ -70,37 +95,45 @@ reg_pipelines = {
 
     # Need StandardScaler
     "Ridge": Pipeline([
-        ('historic', HistoriqueSubID()),
+       # ('historic', HistoriqueSubID()),
         ('scaler', StandardScaler()), 
         ('model', Ridge(random_state=42, max_iter=1000))
     ]),
     
     # Need StandardScaler    
     "SVR": Pipeline([
-        ('historic', HistoriqueSubID()),
+        #('historic', HistoriqueSubID()),
         ('scaler', StandardScaler()), 
         ('model', SVR())
     ]),
     
     # No need for StandardScaler
     "RandomForestRegressor": Pipeline([
-        ('historic', HistoriqueSubID()),
+       # ('historic', HistoriqueSubID()),
         ('model', RandomForestRegressor(random_state=42, max_features= 'sqrt', n_jobs=1))
     ]),
     
     # No need for StandardScaler
     "LightGBM": Pipeline([
-        ('historic', HistoriqueSubID()),
+       # ('historic', HistoriqueSubID()),
         ('model', lgb.LGBMRegressor(random_state=42, verbose=-1, n_jobs=1))
     ]),
 
     "XGBRegressor":Pipeline([
-        ('historic', HistoriqueSubID()),
+      #  ('historic', HistoriqueSubID()),
         ('model', XGBRegressor(random_state=42))
-    ])
+    ]),
     
-
-    # Naive bayes , KNN, Decision tree , XGBoost, Ensemble...
+    "KNeighborsRegressor": Pipeline([
+       # ('historic', HistoriqueSubID()),
+        ('scaler', StandardScaler()),
+        ('model', KNeighborsRegressor(n_jobs=2))
+    ]),
+    
+    "DecisionTreeRegressor": Pipeline([
+        #('historic', HistoriqueSubID()),
+        ('model', DecisionTreeRegressor(random_state=42))
+    ])
 }
 
 
@@ -121,18 +154,18 @@ clf_param_grids = {
 
     "SVC": [
     {
-        'model__C': [0.01, 0.1, 1.0, 10.0],
+        'model__C': [0.01, 0.1, 1.0],
         'model__kernel': ['rbf'], 
         'model__gamma': ['scale', 'auto']
     },
     {
-        'model__C': [0.01, 0.1, 1.0, 10.0], 
+        'model__C': [0.1, 1.0], 
         'model__kernel': ['poly'], 
-        'model__gamma': ['scale', 'auto'], 
+        'model__gamma': ['auto'], 
         'model__degree': [2, 3]
     },
     {
-        'model__C': [0.01, 0.1, 1.0, 10.0], 
+        'model__C': [0.1, 1.0, 10.0], 
         'model__kernel': ['linear']
     },
 ],
@@ -159,7 +192,23 @@ clf_param_grids = {
         'model__subsample':[0.8],
         'model__colsample_bytree':[0.8],
         'model__objective':['binary:logistic']
+    },
+    
+    "KNeighborsClassifier": {
+        'model__n_neighbors': [5, 11],
+        'model__weights': ['uniform', 'distance'],
+        'model__p': [2]
+    },
+    
+    "GaussianNB": {
+        'model__var_smoothing': [1e-9, 1e-8, 1e-7]
+    },
+    
+    "DecisionTreeClassifier": {
+        'model__max_depth': [5, 10, None],
+        'model__min_samples_split': [2, 5]
     }
+        
 }
 
 
@@ -214,6 +263,17 @@ reg_param_grids = {
         'model__n_estimators':[100],
         'model__learning_rate':[0.1], 
         'model__max_depth':[6]
+    },
+    
+    "KNeighborsRegressor": {
+        'model__n_neighbors': [5, 11],
+        'model__weights': ['uniform', 'distance'],
+        'model__p': [2]
+    },
+    
+    "DecisionTreeRegressor": {
+        'model__max_depth': [5, 10, None],
+        'model__min_samples_split': [2, 5]
     }
     
 }
